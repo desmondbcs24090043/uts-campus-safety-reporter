@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:video_player/video_player.dart';
 
 import '../features/live/live_backend.dart';
 import '../features/live/live_notifications_page.dart';
@@ -1330,27 +1331,29 @@ class DemoAttachedPhotos extends StatelessWidget {
       );
     }
 
-    final visiblePhotos = photos.take(3).toList();
+    final hasVideo = photos.any((p) => p.isVideo);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DemoPhotoStrip(
-          photos: visiblePhotos,
+          photos: photos,
           onOpen: (photo) => showDialog<void>(
             context: context,
             useSafeArea: false,
             barrierDismissible: false,
             builder: (_) => _DemoPhotoViewer(
-              photos: visiblePhotos,
-              initialIndex: visiblePhotos.indexOf(photo),
+              photos: photos,
+              initialIndex: photos.indexOf(photo),
             ),
           ),
         ),
         const SizedBox(height: 9),
         Text(
-          visiblePhotos.length == 1
-              ? 'Tap to enlarge'
-              : 'Tap a photo to enlarge',
+          hasVideo
+              ? 'Tap a photo or video to view'
+              : (photos.length == 1
+                    ? 'Tap to enlarge'
+                    : 'Tap a photo to enlarge'),
           style: TextStyle(color: AdaptivePalette.muted, fontSize: 12),
         ),
       ],
@@ -1370,10 +1373,40 @@ class _DemoPhotoViewer extends StatefulWidget {
 
 class _DemoPhotoViewerState extends State<_DemoPhotoViewer> {
   late int _index = widget.initialIndex;
+  late final PageController _pageController = PageController(
+    initialPage: widget.initialIndex,
+  );
+
+  int _pointers = 0;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Widget _slide(DemoReportPhoto item) {
+    if (item.isVideo) {
+      return _FullScreenVideoSlide(
+        key: ValueKey('video-${item.asset}'),
+        url: item.asset,
+      );
+    }
+    return InteractiveViewer(
+      key: ValueKey(item),
+      child: Center(child: item.image(fit: BoxFit.contain)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final photo = widget.photos[_index];
+    final current = widget.photos[_index];
+    final headerLabel = current.isVideo
+        ? 'Video (${_index + 1} of ${widget.photos.length})'
+        : (widget.photos.length == 1
+              ? 'Photo'
+              : 'Photo ${_index + 1} of ${widget.photos.length}');
+
     return Dialog.fullscreen(
       backgroundColor: AdaptivePalette.surface,
       child: SafeArea(
@@ -1385,9 +1418,7 @@ class _DemoPhotoViewerState extends State<_DemoPhotoViewer> {
                 children: [
                   Expanded(
                     child: Text(
-                      widget.photos.length == 1
-                          ? 'Photo'
-                          : 'Photo ${_index + 1} of ${widget.photos.length}',
+                      headerLabel,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
@@ -1402,10 +1433,26 @@ class _DemoPhotoViewerState extends State<_DemoPhotoViewer> {
             Expanded(
               child: KeyedSubtree(
                 key: const Key('report-photo-viewer'),
-                child: InteractiveViewer(
-                  key: ValueKey(photo),
-                  child: Center(child: photo.image(fit: BoxFit.contain)),
-                ),
+                // One item: no swiping needed, so pinch-to-zoom works as before.
+                child: widget.photos.length == 1
+                    ? _slide(widget.photos.first)
+                    // While two fingers are down (pinch), swiping is paused so
+                    // the photo zooms instead of changing page.
+                    : Listener(
+                        onPointerDown: (_) => setState(() => _pointers++),
+                        onPointerUp: (_) => setState(() => _pointers--),
+                        onPointerCancel: (_) => setState(() => _pointers--),
+                        child: PageView.builder(
+                          controller: _pageController,
+                          physics: _pointers > 1
+                              ? const NeverScrollableScrollPhysics()
+                              : null,
+                          itemCount: widget.photos.length,
+                          onPageChanged: (value) =>
+                              setState(() => _index = value),
+                          itemBuilder: (context, i) => _slide(widget.photos[i]),
+                        ),
+                      ),
               ),
             ),
             if (widget.photos.length > 1)
@@ -1416,14 +1463,20 @@ class _DemoPhotoViewerState extends State<_DemoPhotoViewer> {
                     tooltip: 'Previous photo',
                     onPressed: _index == 0
                         ? null
-                        : () => setState(() => _index--),
+                        : () => _pageController.previousPage(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOut,
+                          ),
                     icon: const Icon(Icons.chevron_left),
                   ),
                   IconButton(
                     tooltip: 'Next photo',
                     onPressed: _index == widget.photos.length - 1
                         ? null
-                        : () => setState(() => _index++),
+                        : () => _pageController.nextPage(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOut,
+                          ),
                     icon: const Icon(Icons.chevron_right),
                   ),
                 ],
@@ -1431,6 +1484,92 @@ class _DemoPhotoViewerState extends State<_DemoPhotoViewer> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _FullScreenVideoSlide extends StatefulWidget {
+  const _FullScreenVideoSlide({super.key, required this.url});
+
+  final String url;
+
+  @override
+  State<_FullScreenVideoSlide> createState() => _FullScreenVideoSlideState();
+}
+
+class _FullScreenVideoSlideState extends State<_FullScreenVideoSlide> {
+  late final VideoPlayerController _controller =
+      VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  late final Future<void> _ready = _controller.initialize();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onPlayerTick);
+  }
+
+  void _onPlayerTick() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onPlayerTick);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _togglePlay() {
+    if (_controller.value.isPlaying) {
+      _controller.pause();
+    } else {
+      if (_controller.value.position >= _controller.value.duration) {
+        _controller.seekTo(Duration.zero);
+      }
+      _controller.play();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _ready,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Text('Video could not be played.'));
+        }
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final isPlaying = _controller.value.isPlaying;
+        return Center(
+          child: AspectRatio(
+            aspectRatio: _controller.value.aspectRatio,
+            child: GestureDetector(
+              onTap: _togglePlay,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  VideoPlayer(_controller),
+                  if (!isPlaying)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 52,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
