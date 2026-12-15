@@ -326,9 +326,19 @@ class _ReportInfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final coords = report.hasCoordinates
+    // Campus Area / Specific Location (as typed by the student), plus the GPS
+    // coordinates when there are any (both optional since migration 0004).
+    final hasPlace =
+        (report.campusArea?.trim().isNotEmpty ?? false) ||
+        (report.locationDetail?.trim().isNotEmpty ?? false);
+    final gps = report.hasCoordinates
         ? '${report.latitude!.toStringAsFixed(6)}, ${report.longitude!.toStringAsFixed(6)}'
-        : report.locationLabel; // text-only location (migration 0004)
+        : null;
+    final coords = switch ((hasPlace, gps)) {
+      (true, final String g) => '${report.locationLabel}\nGPS: $g',
+      (false, final String g) => g,
+      _ => report.locationLabel,
+    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(25),
@@ -381,8 +391,9 @@ class _ReportInfoCard extends StatelessWidget {
             _InfoRow(
               icon: Icons.tag_rounded,
               title: 'Report ID',
-              value: report.id,
-              onCopy: () => _copy(context, 'Report ID', report.id),
+              // CSR-YYYY-NNNN, the same Report ID the student sees.
+              value: report.displayId,
+              onCopy: () => _copy(context, 'Report ID', report.displayId),
             ),
             const Divider(height: 38),
             Text('Update status', style: theme.textTheme.titleMedium),

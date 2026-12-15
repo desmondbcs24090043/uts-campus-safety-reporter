@@ -482,7 +482,9 @@ class _ReportListPageState extends State<ReportListPage> {
                 (report) =>
                     report.category.label.toLowerCase().contains(query) ||
                     report.description.toLowerCase().contains(query) ||
-                    report.id.toLowerCase().contains(query),
+                    report.id.toLowerCase().contains(query) ||
+                    report.displayId.toLowerCase().contains(query) ||
+                    report.locationLabel.toLowerCase().contains(query),
               )
               .toList(growable: false);
     if (visible.isEmpty) {
