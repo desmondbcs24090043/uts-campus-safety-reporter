@@ -9,7 +9,7 @@ import '../../preview/demo_report_photos.dart';
 import '../../preview/preview_theme.dart';
 
 /// Loads a real report's photos/video (private Storage, signed URLs) and hands
-/// the photos to [photosBuilder] so the existing photo strip/viewer is reused.
+/// the combined media list to [photosBuilder] so the strip and viewer are reused.
 class LiveReportAttachments extends StatefulWidget {
   const LiveReportAttachments({
     super.key,
@@ -27,7 +27,8 @@ class LiveReportAttachments extends StatefulWidget {
 }
 
 class _LiveReportAttachmentsState extends State<LiveReportAttachments> {
-  late Future<({List<DemoReportPhoto> photos, String? videoUrl})> _media = _load();
+  late Future<({List<DemoReportPhoto> photos, String? videoUrl})> _media =
+      _load();
 
   Future<({List<DemoReportPhoto> photos, String? videoUrl})> _load() async {
     List<ReportAttachment> attachments;
@@ -36,7 +37,8 @@ class _LiveReportAttachmentsState extends State<LiveReportAttachments> {
     } on RepositoryException {
       rethrow; // network/permission problem: show Retry
     } catch (_) {
-      attachments = const []; // attachments unavailable: fall back to photo_path
+      attachments =
+          const []; // attachments unavailable: fall back to photo_path
     }
     final photos = <DemoReportPhoto>[];
     String? videoUrl;
@@ -73,7 +75,10 @@ class _LiveReportAttachmentsState extends State<LiveReportAttachments> {
               Expanded(
                 child: Text(
                   'Photos could not be loaded.',
-                  style: TextStyle(color: AdaptivePalette.muted, fontSize: 13.5),
+                  style: TextStyle(
+                    color: AdaptivePalette.muted,
+                    fontSize: 13.5,
+                  ),
                 ),
               ),
               TextButton(
@@ -84,24 +89,13 @@ class _LiveReportAttachmentsState extends State<LiveReportAttachments> {
           );
         }
         final media = snapshot.data!;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            widget.photosBuilder(media.photos),
-            if (media.videoUrl != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                key: const Key('live-report-video'),
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => NetworkVideoDialog(url: media.videoUrl!),
-                ),
-                icon: const Icon(Icons.play_circle_outline_rounded),
-                label: const Text('Play attached video'),
-              ),
-            ],
-          ],
-        );
+        final combinedItems = <DemoReportPhoto>[
+          ...media.photos,
+          if (media.videoUrl != null)
+            DemoReportPhoto.video(media.videoUrl!, 'Attached video'),
+        ];
+
+        return widget.photosBuilder(combinedItems);
       },
     );
   }
@@ -119,7 +113,9 @@ class NetworkVideoDialog extends StatefulWidget {
 class _NetworkVideoDialogState extends State<NetworkVideoDialog> {
   late final VideoPlayerController _controller =
       VideoPlayerController.networkUrl(Uri.parse(widget.url));
-  late final Future<void> _ready = _controller.initialize().then((_) => _controller.play());
+  late final Future<void> _ready = _controller.initialize().then(
+    (_) => _controller.play(),
+  );
 
   @override
   void dispose() {
@@ -160,9 +156,11 @@ class _NetworkVideoDialogState extends State<NetworkVideoDialog> {
               return AspectRatio(
                 aspectRatio: _controller.value.aspectRatio,
                 child: GestureDetector(
-                  onTap: () => setState(() => _controller.value.isPlaying
-                      ? _controller.pause()
-                      : _controller.play()),
+                  onTap: () => setState(
+                    () => _controller.value.isPlaying
+                        ? _controller.pause()
+                        : _controller.play(),
+                  ),
                   child: VideoPlayer(_controller),
                 ),
               );
