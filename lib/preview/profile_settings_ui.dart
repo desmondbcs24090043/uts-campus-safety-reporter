@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'; // 引入 Supabase
 
+import 'live_mode.dart';
 import 'preview_theme.dart';
 import 'app_appearance.dart';
 
@@ -23,8 +24,10 @@ class ProfileV2Page extends StatelessWidget {
         key: const Key('profile-v2-list'),
         padding: const EdgeInsets.fromLTRB(22, 26, 22, 32),
         children: [
-          const _PreviewLabel(),
-          const SizedBox(height: 16),
+          if (!LiveMode.of(context)) ...[
+            const _PreviewLabel(),
+            const SizedBox(height: 16),
+          ],
           Text('Profile', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
           Text(
