@@ -44,6 +44,10 @@ dependencies:
   geolocator: ^14.1.2
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
+  # Member 5: offline caching, offline drafts and device notifications.
+  connectivity_plus: ^6.1.5
+  flutter_local_notifications: ^18.0.1
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:

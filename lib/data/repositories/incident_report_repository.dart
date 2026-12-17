@@ -266,7 +266,8 @@ class IncidentReportRepository {
         throw RepositoryException(
             'Your report ${saved.displayId} was saved, but some photos/videos '
             'could not be attached. Please contact the campus safety team.',
-            cause: e);
+            cause: e,
+            reportWasSaved: true);
       }
       await _deleteUnusedUploads(uploaded.map((u) => (u.kind, u.path)));
       throw RepositoryException.from(e);

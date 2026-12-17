@@ -17,11 +17,15 @@ final class ReportsLoaded extends ReportsState {
     required List<ReportRecord> records,
     this.statusFilter,
     this.query = '',
+    this.isOffline = false,
   }) : records = List<ReportRecord>.unmodifiable(records);
 
   final List<ReportRecord> records;
   final ReportStatus? statusFilter;
   final String query;
+
+  /// True when [records] come from the on-device cache (no connection).
+  final bool isOffline;
 
   List<ReportRecord> get visibleRecords {
     final term = query.trim().toLowerCase();
@@ -39,12 +43,14 @@ final class ReportsLoaded extends ReportsState {
         records: records,
         statusFilter: statusFilter,
         query: nextQuery,
+        isOffline: isOffline,
       );
 
   ReportsLoaded copyWithStatus(ReportStatus? nextStatus) => ReportsLoaded(
         records: records,
         statusFilter: nextStatus,
         query: query,
+        isOffline: isOffline,
       );
 }
 

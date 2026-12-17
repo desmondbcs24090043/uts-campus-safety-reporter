@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/offline/offline_banner.dart';
 import 'preview_theme.dart';
 
 /// Presentation-only notification kinds. No push/local notification channel is
@@ -65,12 +66,16 @@ class NotificationsV2Page extends StatefulWidget {
     super.key,
     this.notifications = sampleCampusNotifications,
     this.previewMode = true,
+    this.isOffline = false,
     this.onMarkRead,
     this.onMarkAllRead,
   });
 
   final List<CampusNotificationRecord> notifications;
   final bool previewMode;
+
+  /// Live mode: the list comes from the device cache (no connection).
+  final bool isOffline;
 
   /// Live mode: save read state (e.g. NotificationRepository.markRead).
   final ValueChanged<String>? onMarkRead;
@@ -114,6 +119,10 @@ class _NotificationsV2PageState extends State<NotificationsV2Page> {
               key: const Key('notifications-list'),
               padding: const EdgeInsets.fromLTRB(22, 14, 22, 35),
               children: [
+                if (widget.isOffline) ...[
+                  const OfflineBanner(),
+                  const SizedBox(height: 15),
+                ],
                 if (widget.previewMode) ...[
                   const Align(
                     alignment: Alignment.centerLeft,
