@@ -1,11 +1,11 @@
 {
-    "name": "team_repo",
-    "short_name": "team_repo",
+    "name": "UTS Campus Safety",
+    "short_name": "UTS Safety",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#1B2A5C",
+    "theme_color": "#1B2A5C",
+    "description": "Report and follow campus safety issues at UTS.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

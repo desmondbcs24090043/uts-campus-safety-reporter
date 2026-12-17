@@ -12,6 +12,7 @@ import '../data/repositories/incident_report_repository.dart';
 import '../features/reports/presentation/reports_bloc.dart';
 import '../features/reports/presentation/reports_event.dart';
 import '../features/reports/presentation/reports_state.dart';
+import '../preview/live_mode.dart';
 import '../preview/preview_theme.dart';
 import '../preview/demo_report_photos.dart';
 import '../preview/app_appearance.dart';
@@ -69,16 +70,20 @@ class CampusSafetyIntegratedPreviewApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: AppAppearance.darkMode,
-      builder: (context, dark, _) => MaterialApp(
-        title: 'Campus Safety Reporter',
-        debugShowCheckedModeBanner: false,
-        theme: buildPreviewTheme(dark: false),
-        darkTheme: buildPreviewTheme(dark: true),
-        themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-        home: _PreviewShell(
-          onSignOut: onSignOut,
-          reportDetailsBuilder: reportDetailsBuilder,
-          live: live,
+      builder: (context, dark, _) => LiveMode(
+        // The real app hides the "DEMO" labels; the demo app keeps them.
+        isLive: live != null,
+        child: MaterialApp(
+          title: 'Campus Safety Reporter',
+          debugShowCheckedModeBanner: false,
+          theme: buildPreviewTheme(dark: false),
+          darkTheme: buildPreviewTheme(dark: true),
+          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          home: _PreviewShell(
+            onSignOut: onSignOut,
+            reportDetailsBuilder: reportDetailsBuilder,
+            live: live,
+          ),
         ),
       ),
     );
@@ -1727,20 +1732,24 @@ class _DemoPill extends StatelessWidget {
   const _DemoPill();
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: AdaptivePalette.paleBlue,
-      borderRadius: BorderRadius.circular(11),
-    ),
-    child: Text(
-      'DEMO',
-      style: TextStyle(
-        color: AdaptivePalette.navy,
-        fontSize: 9,
-        fontWeight: FontWeight.w900,
-        letterSpacing: .8,
+  Widget build(BuildContext context) {
+    // The live Student App shows real data, so it has no "DEMO" label.
+    if (LiveMode.of(context)) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AdaptivePalette.paleBlue,
+        borderRadius: BorderRadius.circular(11),
       ),
-    ),
-  );
+      child: Text(
+        'DEMO',
+        style: TextStyle(
+          color: AdaptivePalette.navy,
+          fontSize: 9,
+          fontWeight: FontWeight.w900,
+          letterSpacing: .8,
+        ),
+      ),
+    );
+  }
 }
