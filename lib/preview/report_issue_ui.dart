@@ -4,6 +4,7 @@ import '../data/models/report_category.dart';
 import '../data/repositories/repository_exception.dart';
 import '../features/live/device_location.dart';
 import '../features/live/live_backend.dart';
+import '../features/offline/offline_drafts.dart';
 import 'demo_report_photos.dart';
 import 'native_media_picker.dart';
 import 'preview_theme.dart';
@@ -88,6 +89,17 @@ class _ReportIssuePreviewPageState extends State<ReportIssuePreviewPage> {
 
   Future<void> _submitLive() async {
     final navigator = Navigator.of(context);
+    final live = widget.live!;
+    final input = LiveReportInput(
+      category: _category!,
+      description: _description.text,
+      campusArea: _campusArea!,
+      locationDetail: _specificLocation.text.trim(),
+      location: _point,
+      fromMap: _pointFromMap,
+      photos: List.of(_nativeMediaSelection.photos),
+      video: _nativeMediaSelection.video,
+    );
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -97,18 +109,12 @@ class _ReportIssuePreviewPageState extends State<ReportIssuePreviewPage> {
       ),
     );
     try {
-      final saved = await widget.live!.submitReport(
-        LiveReportInput(
-          category: _category!,
-          description: _description.text,
-          campusArea: _campusArea!,
-          locationDetail: _specificLocation.text.trim(),
-          location: _point,
-          fromMap: _pointFromMap,
-          photos: List.of(_nativeMediaSelection.photos),
-          video: _nativeMediaSelection.video,
-        ),
-      );
+      // Member 5: no connection -> keep the report on this device.
+      if (live.drafts != null && await (live.network?.isOffline() ?? false)) {
+        await _keepAsOfflineDraft(live, input, navigator);
+        return;
+      }
+      final saved = await live.submitReport(input);
       navigator.pop(); // progress
       // Replacing the form returns `true` to the caller, which refreshes
       // Dashboard / My Reports.
@@ -119,12 +125,38 @@ class _ReportIssuePreviewPageState extends State<ReportIssuePreviewPage> {
         result: true,
       );
     } on RepositoryException catch (e) {
+      // Only a lost connection (nothing saved) becomes a draft; a refusal
+      // from the server is shown so the student can fix the form.
+      if (e.isNetworkError && live.drafts != null) {
+        await _keepAsOfflineDraft(live, input, navigator);
+        return;
+      }
       navigator.pop();
       _showMessage(e.message);
     } catch (_) {
       navigator.pop();
       _showMessage('Your report could not be submitted. Please try again.');
     }
+  }
+
+  Future<void> _keepAsOfflineDraft(
+    LiveBackend live,
+    LiveReportInput input,
+    NavigatorState navigator,
+  ) async {
+    try {
+      await live.drafts!.save(input);
+    } on OfflineDraftException catch (e) {
+      navigator.pop(); // progress
+      _showMessage(e.message);
+      return;
+    }
+    navigator.pop(); // progress
+    _showMessage(
+      'You are offline. Your report is saved on this device and will be '
+      'sent automatically when you are back online.',
+    );
+    navigator.pop(true); // back to Dashboard / My Reports
   }
 
   @override

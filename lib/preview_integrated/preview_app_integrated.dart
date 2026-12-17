@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 import '../features/live/live_backend.dart';
 import '../features/live/live_notifications_page.dart';
 import '../features/live/live_report_attachments.dart';
+import '../features/offline/offline_banner.dart';
 import '../features/reports/domain/report_record.dart';
 import '../features/reports/data/supabase_reports_adapter.dart';
 import '../features/reports/presentation/report_details_loader.dart';
@@ -146,6 +147,7 @@ class _PreviewShellState extends State<_PreviewShell> {
                           ? const NotificationsV2Page()
                           : LiveNotificationsPage(
                               repository: widget.live!.notifications,
+                              network: widget.live!.network,
                             ),
                     ),
                   );
@@ -330,6 +332,10 @@ class _HomeScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 29),
+          if (state is ReportsLoaded && state.isOffline) ...[
+            const OfflineBanner(),
+            const SizedBox(height: 16),
+          ],
           Text(
             'Hello, Student 👋',
             style: Theme.of(context).textTheme.headlineMedium,
@@ -660,6 +666,10 @@ class _MyReportsScreenState extends State<_MyReportsScreen> {
             ],
           ),
           const SizedBox(height: 13),
+          if (loaded != null && loaded.isOffline) ...[
+            const OfflineBanner(),
+            const SizedBox(height: 12),
+          ],
           Text('My Reports', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 9),
           Text(

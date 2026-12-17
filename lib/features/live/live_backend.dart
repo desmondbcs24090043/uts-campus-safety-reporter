@@ -8,6 +8,8 @@ import '../../data/repositories/comment_repository.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/incident_report_repository.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../offline/network_status.dart';
+import '../offline/offline_drafts.dart';
 import 'campus_areas.dart';
 import 'device_location.dart';
 import 'location_picker_sheet.dart';
@@ -23,6 +25,8 @@ class LiveBackend {
     this.campusAreas = kCampusAreas,
     Future<GeoPoint> Function()? locate,
     Future<GeoPoint?> Function(BuildContext, {GeoPoint? initial})? pickOnMap,
+    this.network,
+    this.drafts,
   })  : reports = reports ?? IncidentReportRepository(),
         feed = feed ?? FeedRepository(),
         comments = comments ?? CommentRepository(),
@@ -37,6 +41,11 @@ class LiveBackend {
   final List<String> campusAreas;
   final Future<GeoPoint> Function() locate;
   final Future<GeoPoint?> Function(BuildContext, {GeoPoint? initial}) pickOnMap;
+
+  /// Member 5 (optional): connection status and offline drafts. When null,
+  /// the form submits directly exactly as before.
+  final NetworkStatus? network;
+  final OfflineDrafts? drafts;
 
   /// Submits the "Report an Issue" form: uploads photos/video, creates the
   /// report and its attachments. Returns the saved report (with Report ID).

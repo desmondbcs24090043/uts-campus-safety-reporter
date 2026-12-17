@@ -1,19 +1,51 @@
 import '../../../data/repositories/incident_report_repository.dart';
+import '../../../data/repositories/repository_exception.dart';
 import '../../../data/models/incident_report.dart';
 import '../../../data/models/report_status.dart' as db;
+import '../../offline/offline_cache.dart';
 import '../domain/report_record.dart' as ui;
 import '../domain/reports_repository.dart';
 
-class SupabaseReportsAdapter implements ReportsRepository {
-  SupabaseReportsAdapter(this._repository);
+/// A [ReportsRepository] that can fall back to data saved on the device.
+abstract class CachedReportsSource {
+  /// True when the last [ReportsRepository.fetchMyReports] returned cached
+  /// data because the server could not be reached.
+  bool get lastLoadFromCache;
+}
+
+class SupabaseReportsAdapter implements ReportsRepository, CachedReportsSource {
+  /// [currentUserId] turns on the offline cache (Member 5). Without it the
+  /// adapter behaves exactly as before.
+  SupabaseReportsAdapter(this._repository, {this.currentUserId});
 
   final IncidentReportRepository _repository;
+  final String? Function()? currentUserId;
+
+  @override
+  bool lastLoadFromCache = false;
 
   @override
   Future<List<ui.ReportRecord>> fetchMyReports() async {
-    final reports = await _repository.fetchMyReports();
-
-    return reports.map(toRecord).toList(growable: false);
+    final userId = currentUserId?.call();
+    try {
+      final reports = await _repository.fetchMyReports();
+      lastLoadFromCache = false;
+      if (userId != null) {
+        await OfflineCache.writeList(
+            userId, OfflineCache.reports, [for (final r in reports) r.toJson()]);
+      }
+      return reports.map(toRecord).toList(growable: false);
+    } on RepositoryException catch (e) {
+      // Only a connection problem falls back to the cache, and only to the
+      // cache of the student who is signed in now.
+      if (!e.isNetworkError || userId == null) rethrow;
+      final cached = await OfflineCache.readList(userId, OfflineCache.reports);
+      if (cached.isEmpty) rethrow;
+      lastLoadFromCache = true;
+      return cached
+          .map((json) => toRecord(IncidentReport.fromJson(json)))
+          .toList(growable: false);
+    }
   }
 
   static ui.ReportRecord toRecord(IncidentReport report) {

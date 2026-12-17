@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../features/offline/offline_cache.dart';
 import '../models/app_notification.dart';
 import 'repository_exception.dart';
 
@@ -14,15 +15,41 @@ class NotificationRepository {
   final SupabaseClient _client;
   static const String _table = 'notifications';
 
-  /// Newest first.
+  /// True when the last [fetchMine] returned notifications saved on the
+  /// device because the server could not be reached (Member 5).
+  bool lastLoadFromCache = false;
+
+  String? get _userId {
+    try {
+      return _client.auth.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Newest first. When offline, falls back to the signed-in user's cached
+  /// list (Member 5: offline caching).
   Future<List<AppNotification>> fetchMine({bool unreadOnly = false, int limit = 50}) async {
+    final uid = _userId;
     try {
       var query = _client.from(_table).select(AppNotification.selectColumns);
       if (unreadOnly) query = query.eq('is_read', false);
       final rows = await query.order('created_at', ascending: false).limit(limit);
-      return rows.map(AppNotification.fromJson).toList();
+      final items = rows.map(AppNotification.fromJson).toList();
+      lastLoadFromCache = false;
+      if (uid != null && !unreadOnly) {
+        await OfflineCache.writeList(
+            uid, OfflineCache.notifications, [for (final n in items) n.toJson()]);
+      }
+      return items;
     } catch (e) {
-      throw RepositoryException.from(e);
+      final error = RepositoryException.from(e);
+      if (!error.isNetworkError || uid == null) throw error;
+      final cached = await OfflineCache.readList(uid, OfflineCache.notifications);
+      if (cached.isEmpty) throw error;
+      lastLoadFromCache = true;
+      final items = cached.map(AppNotification.fromJson);
+      return (unreadOnly ? items.where((n) => !n.isRead) : items).toList();
     }
   }
 
