@@ -157,9 +157,15 @@ void main() {
           }
 
           Future<void> sheetButton(String key) async {
+            // The sheet also has a sideways photo strip: use the main
+            // (vertical) scroll area.
             final sheetScroll = find.descendant(
               of: find.byType(BottomSheet),
-              matching: find.byType(Scrollable),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Scrollable &&
+                    axisDirectionToAxis(widget.axisDirection) == Axis.vertical,
+              ),
             );
             expect(sheetScroll, findsOneWidget);
             await tester.scrollUntilVisible(

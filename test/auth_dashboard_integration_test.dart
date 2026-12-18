@@ -10,6 +10,13 @@ void main() {
   testWidgets('Student can sign in, open Dashboard and sign out', (
     tester,
   ) async {
+    // A phone-sized screen, so the bottom navigation bar does not cover
+    // the buttons (from Member 1's PR #9).
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       BlocProvider(
         create: (_) => AuthCubit(MockAuthRepository()),
@@ -54,6 +61,13 @@ void main() {
   testWidgets('Registration screen opens with matching branding', (
     tester,
   ) async {
+    // A phone-sized screen, so the bottom navigation bar does not cover
+    // the buttons (from Member 1's PR #9).
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       BlocProvider(
         create: (_) => AuthCubit(MockAuthRepository()),

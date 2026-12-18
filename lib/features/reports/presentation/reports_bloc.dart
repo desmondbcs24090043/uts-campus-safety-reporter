@@ -30,7 +30,7 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
       }
     });
     _onlineSub = onlineChanges?.listen((online) {
-      if (online && !isClosed) add(const ReportsRequested());
+      if (online && !isClosed) add(const ReportsRequested(keepFilters: true));
     }, onError: (_) {});
   }
 
@@ -48,6 +48,7 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
     } catch (_) {}
     try {
       final records = await _repository.fetchMyReports();
+      final keep = event.keepFilters && current is ReportsLoaded;
       final fromCache = switch (_repository) {
         CachedReportsSource(:final lastLoadFromCache) => lastLoadFromCache,
         _ => false,
@@ -55,8 +56,8 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
       emit(
         ReportsLoaded(
           records: records,
-          statusFilter: current is ReportsLoaded ? current.statusFilter : null,
-          query: current is ReportsLoaded ? current.query : '',
+          statusFilter: keep ? current.statusFilter : null,
+          query: keep ? current.query : '',
           isOffline: fromCache,
         ),
       );

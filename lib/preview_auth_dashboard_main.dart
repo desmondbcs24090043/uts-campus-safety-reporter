@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-// 1. 引入真实的 Supabase Repository 和 初始化配置
+import 'features/auth/data/mock_auth_repository.dart';
 import 'features/auth/data/supabase_auth_repository.dart';
 import 'core/supabase_config.dart';
 
@@ -22,13 +22,19 @@ Future<void> main() async {
   // 恢复 UI 主题设置
   await AppAppearance.restore();
   
-  // 2. 启动时初始化 Supabase 连接 (读取 env.json)
-  await SupabaseConfig.initialize();
+  // Without env.json (e.g. in widget tests) run on the mock repository.
+  if (SupabaseConfig.isConfigured) {
+    await SupabaseConfig.initialize();
+  }
 
   runApp(
     BlocProvider(
-      // 3. 使用真实的 SupabaseAuthRepository 替换掉 MockAuthRepository
-      create: (_) => AuthCubit(SupabaseAuthRepository()),
+      create: (_) {
+        if (!SupabaseConfig.isConfigured) {
+          return AuthCubit(MockAuthRepository());
+        }
+        return AuthCubit(SupabaseAuthRepository())..checkSession();
+      },
       child: const AuthDashboardPreview(),
     ),
   );
