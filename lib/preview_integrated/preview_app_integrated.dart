@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as supa;
 import 'package:video_player/video_player.dart';
 
 import '../features/live/live_backend.dart';
@@ -13,6 +14,7 @@ import '../data/repositories/incident_report_repository.dart';
 import '../features/reports/presentation/reports_bloc.dart';
 import '../features/reports/presentation/reports_event.dart';
 import '../features/reports/presentation/reports_state.dart';
+import '../features/account/account_service.dart';
 import '../preview/live_mode.dart';
 import '../preview/preview_theme.dart';
 import '../preview/demo_report_photos.dart';
@@ -256,6 +258,27 @@ class _PreviewShellState extends State<_PreviewShell> {
   }
 }
 
+/// "Hello, `name` 👋". The live app uses the name from Account > Edit Name;
+/// the demo app and students without a name keep "Student".
+class _Greeting extends StatelessWidget {
+  const _Greeting();
+
+  @override
+  Widget build(BuildContext context) {
+    Text greeting(String name) => Text(
+      'Hello, $name 👋',
+      style: Theme.of(context).textTheme.headlineMedium,
+    );
+    if (!LiveMode.of(context)) return greeting('Student');
+    final auth = supa.Supabase.instance.client.auth;
+    return StreamBuilder<supa.AuthState>(
+      stream: auth.onAuthStateChange,
+      builder: (context, _) =>
+          greeting(AccountService.displayNameOf(auth.currentUser) ?? 'Student'),
+    );
+  }
+}
+
 class _HomeScreen extends StatelessWidget {
   const _HomeScreen({
     required this.onReportIssue,
@@ -341,10 +364,7 @@ class _HomeScreen extends StatelessWidget {
             const OfflineBanner(),
             const SizedBox(height: 16),
           ],
-          Text(
-            'Hello, Student 👋',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
+          const _Greeting(),
           const SizedBox(height: 9),
           Text(
             'A safer campus starts with us. Check the latest updates or report an issue.',

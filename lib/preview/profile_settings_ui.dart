@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'; // 引入 Supabase
 
 import 'live_mode.dart';
 import 'preview_theme.dart';
 import 'app_appearance.dart';
+import 'notification_preference.dart';
+import '../features/account/account_service.dart';
+import 'profile_account_forms.dart';
 
 /// Presentation-only Profile. User details arrive via the real auth integration.
 /// Does not create, edit, or authenticate an account.
@@ -14,11 +18,6 @@ class ProfileV2Page extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 获取当前登录的真实用户
-    final user = Supabase.instance.client.auth.currentUser;
-    final displayName = user?.userMetadata?['full_name'] as String? ?? 'Student Account';
-    final userEmail = user?.email ?? 'No email linked';
-
     return SafeArea(
       child: ListView(
         key: const Key('profile-v2-list'),
@@ -35,51 +34,7 @@ class ProfileV2Page extends StatelessWidget {
             style: TextStyle(fontSize: 13.5, color: AdaptivePalette.muted),
           ),
           const SizedBox(height: 25),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: _cardDecoration(),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                CircleAvatar(
-                  radius: 29,
-                  backgroundColor: AdaptivePalette.paleBlue,
-                  child: Icon(
-                    Icons.person_outline_rounded,
-                    color: AdaptivePalette.navy,
-                    size: 30,
-                  ),
-                ),
-                const SizedBox(width: 15),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        displayName, // 使用真实的姓名
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: AdaptivePalette.ink,
-                        ),
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        userEmail, // 使用真实的邮箱
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.5,
-                          color: AdaptivePalette.muted,
-                        ),
-                      ),
-                      SizedBox(height: 10),
-                      _RoleTag(),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const _AccountCard(),
           const SizedBox(height: 24),
           Text('GENERAL', style: _sectionLabel()),
           const SizedBox(height: 11),
@@ -142,8 +97,6 @@ class SettingsV2Page extends StatefulWidget {
 }
 
 class _SettingsV2PageState extends State<SettingsV2Page> {
-  bool _notificationsPreview = true;
-
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: AppAppearance.darkMode,
@@ -179,6 +132,28 @@ class _SettingsV2PageState extends State<SettingsV2Page> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
               children: [
+                Text('ACCOUNT', style: _sectionLabel(color: subtle)),
+                const SizedBox(height: 11),
+                Container(
+                  decoration: _cardDecoration(surface: surface, border: border),
+                  child: _SettingsRow(
+                    itemKey: 'settings-account',
+                    icon: Icons.manage_accounts_outlined,
+                    label: 'Account',
+                    subtitle: 'Profile photo, name and password',
+                    foreground: foreground,
+                    muted: subtle,
+                    accent: accent,
+                    onTap: LiveMode.of(context)
+                        ? () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const _AccountPage(),
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 27),
                 Text('APPEARANCE', style: _sectionLabel(color: subtle)),
                 const SizedBox(height: 11),
                 Container(
@@ -224,49 +199,64 @@ class _SettingsV2PageState extends State<SettingsV2Page> {
                 const SizedBox(height: 27),
                 Text('PREFERENCES', style: _sectionLabel(color: subtle)),
                 const SizedBox(height: 11),
-                Container(
-                  decoration: _cardDecoration(surface: surface, border: border),
-                  child: Padding(
-                    key: const Key('settings-notifications'),
-                    padding: const EdgeInsets.fromLTRB(16, 9, 8, 9),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.notifications_none_rounded,
-                          color: accent,
-                          size: 23,
-                        ),
-                        const SizedBox(width: 13),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Notifications',
-                                style: TextStyle(
-                                  color: foreground,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _notificationsPreview
-                                    ? 'Notification preference on'
-                                    : 'Notification preference off',
-                                style: TextStyle(color: subtle, fontSize: 11.5),
-                              ),
-                            ],
+                ValueListenableBuilder<bool>(
+                  valueListenable: NotificationPreference.enabled,
+                  builder: (context, alertsOn, _) => Container(
+                    decoration: _cardDecoration(
+                      surface: surface,
+                      border: border,
+                    ),
+                    child: Padding(
+                      key: const Key('settings-notifications'),
+                      padding: const EdgeInsets.fromLTRB(16, 9, 8, 9),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.notifications_none_rounded,
+                            color: accent,
+                            size: 23,
                           ),
-                        ),
-                        Switch.adaptive(
-                          key: const Key('settings-notifications-switch'),
-                          value: _notificationsPreview,
-                          onChanged: (value) =>
-                              setState(() => _notificationsPreview = value),
-                          activeTrackColor: AdaptivePalette.blue,
-                        ),
-                      ],
+                          const SizedBox(width: 13),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Notifications',
+                                  style: TextStyle(
+                                    color: foreground,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  !NotificationPreference.supportedOnThisDevice
+                                      ? 'Phone alerts are available in the Android app'
+                                      : alertsOn
+                                      ? 'Notification preference on'
+                                      : 'Notification preference off',
+                                  style: TextStyle(
+                                    color: subtle,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch.adaptive(
+                            key: const Key('settings-notifications-switch'),
+                            value:
+                                NotificationPreference.supportedOnThisDevice &&
+                                alertsOn,
+                            onChanged:
+                                NotificationPreference.supportedOnThisDevice
+                                ? NotificationPreference.set
+                                : null,
+                            activeTrackColor: AdaptivePalette.blue,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -295,6 +285,445 @@ class _SettingsV2PageState extends State<SettingsV2Page> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The account card at the top of Profile. Tapping it opens the Account page.
+/// It listens to Supabase Auth, so a new name or photo shows straight away.
+class _AccountCard extends StatelessWidget {
+  const _AccountCard();
+
+  @override
+  Widget build(BuildContext context) {
+    // The demo app and widget tests run without Supabase: show the
+    // placeholder account and do not touch Supabase at all.
+    if (!LiveMode.of(context)) {
+      return _card(
+        context,
+        displayName: 'Student account',
+        userEmail: 'No email linked',
+        avatarPath: null,
+        live: false,
+      );
+    }
+    final auth = Supabase.instance.client.auth;
+    return StreamBuilder<AuthState>(
+      stream: auth.onAuthStateChange,
+      builder: (context, _) {
+        final user = auth.currentUser;
+        return _card(
+          context,
+          displayName: AccountService.displayNameOf(user) ?? 'Student Account',
+          userEmail: user?.email ?? 'No email linked',
+          avatarPath: AccountService.avatarPathOf(user),
+          live: true,
+        );
+      },
+    );
+  }
+
+  Widget _card(
+    BuildContext context, {
+    required String displayName,
+    required String userEmail,
+    required String? avatarPath,
+    required bool live,
+  }) {
+    return Container(
+      decoration: _cardDecoration(),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('profile-open-account'),
+          borderRadius: BorderRadius.circular(23),
+          onTap: live
+              ? () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const _AccountPage()),
+                )
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _AvatarImage(path: avatarPath, radius: 29, iconSize: 30),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayName,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AdaptivePalette.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        userEmail,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.5,
+                          color: AdaptivePalette.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const _RoleTag(),
+                    ],
+                  ),
+                ),
+                if (live)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: AdaptivePalette.muted,
+                    size: 20,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Round profile photo, or the person icon when there is none.
+class _AvatarImage extends StatefulWidget {
+  const _AvatarImage({
+    required this.path,
+    required this.radius,
+    required this.iconSize,
+  });
+
+  final String? path;
+  final double radius;
+  final double iconSize;
+
+  @override
+  State<_AvatarImage> createState() => _AvatarImageState();
+}
+
+class _AvatarImageState extends State<_AvatarImage> {
+  // Signed links are valid for 1 hour; reuse them for 50 minutes.
+  static final Map<String, (String, DateTime)> _links = {};
+
+  String? _url;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AvatarImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path) _load();
+  }
+
+  Future<void> _load() async {
+    final path = widget.path;
+    _failed = false;
+    if (path == null) {
+      setState(() => _url = null);
+      return;
+    }
+    final cached = _links[path];
+    if (cached != null && DateTime.now().isBefore(cached.$2)) {
+      setState(() => _url = cached.$1);
+      return;
+    }
+    setState(() => _url = null);
+    final url = await AccountService().avatarUrl(path);
+    if (url != null) {
+      _links[path] = (url, DateTime.now().add(const Duration(minutes: 50)));
+    }
+    if (mounted && widget.path == path) setState(() => _url = url);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = _url;
+    return CircleAvatar(
+      radius: widget.radius,
+      backgroundColor: AdaptivePalette.paleBlue,
+      foregroundImage: url == null || _failed ? null : NetworkImage(url),
+      onForegroundImageError: url == null || _failed
+          ? null
+          : (_, _) {
+              if (mounted) setState(() => _failed = true);
+            },
+      child: Icon(
+        Icons.person_outline_rounded,
+        color: AdaptivePalette.navy,
+        size: widget.iconSize,
+      ),
+    );
+  }
+}
+
+/// Opened by tapping the account card on Profile: profile photo, name and
+/// password for the logged-in student.
+class _AccountPage extends StatefulWidget {
+  const _AccountPage();
+
+  @override
+  State<_AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends State<_AccountPage> {
+  final _account = AccountService();
+  bool _photoBusy = false;
+
+  void _toast(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _changePhoto(bool hasPhoto) async {
+    if (_photoBusy) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AdaptivePalette.surface,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const Key('avatar-take-photo'),
+              leading: Icon(
+                Icons.photo_camera_outlined,
+                color: AdaptivePalette.navy,
+              ),
+              title: const Text('Take photo'),
+              onTap: () => Navigator.of(sheetContext).pop('camera'),
+            ),
+            ListTile(
+              key: const Key('avatar-choose-photo'),
+              leading: Icon(
+                Icons.photo_library_outlined,
+                color: AdaptivePalette.navy,
+              ),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.of(sheetContext).pop('gallery'),
+            ),
+            if (hasPhoto)
+              ListTile(
+                key: const Key('avatar-remove-photo'),
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: AdaptivePalette.muted,
+                ),
+                title: const Text('Remove photo'),
+                onTap: () => Navigator.of(sheetContext).pop('remove'),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _photoBusy = true);
+    try {
+      if (choice == 'remove') {
+        await _account.removeAvatar();
+        if (mounted) _toast('Profile photo removed');
+        return;
+      }
+      final file = await ImagePicker().pickImage(
+        source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 85,
+        preferredCameraDevice: CameraDevice.front,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      await _account.uploadAvatar(
+        bytes,
+        fileName: file.name,
+        mimeType: file.mimeType,
+      );
+      if (mounted) _toast('Profile photo updated');
+    } catch (error) {
+      if (mounted) {
+        _toast(
+          error is AccountFormError
+              ? error.message
+              : 'Unable to update the photo. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = Supabase.instance.client.auth;
+    return Scaffold(
+      key: const Key('account-v2-page'),
+      backgroundColor: AdaptivePalette.background,
+      appBar: AppBar(title: const Text('Account')),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: StreamBuilder<AuthState>(
+              stream: auth.onAuthStateChange,
+              builder: (context, _) {
+                final user = auth.currentUser;
+                final name = AccountService.displayNameOf(user);
+                final avatarPath = AccountService.avatarPathOf(user);
+                return ListView(
+                  key: const Key('account-v2-list'),
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
+                  children: [
+                    Center(
+                      child: Semantics(
+                        button: true,
+                        label: 'Change profile photo',
+                        child: InkWell(
+                          key: const Key('account-change-photo'),
+                          customBorder: const CircleBorder(),
+                          onTap: _photoBusy
+                              ? null
+                              : () => _changePhoto(avatarPath != null),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              _AvatarImage(
+                                path: avatarPath,
+                                radius: 44,
+                                iconSize: 44,
+                              ),
+                              if (_photoBusy)
+                                const SizedBox(
+                                  width: 30,
+                                  height: 30,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
+                                ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: AdaptivePalette.navy,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: AdaptivePalette.background,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.photo_camera_outlined,
+                                    size: 15,
+                                    color: AdaptivePalette.surface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      name ?? 'Student Account',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AdaptivePalette.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      user?.email ?? 'No email linked',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AdaptivePalette.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Center(child: _RoleTag()),
+                    const SizedBox(height: 28),
+                    Text('ACCOUNT', style: _sectionLabel()),
+                    const SizedBox(height: 11),
+                    Container(
+                      decoration: _cardDecoration(),
+                      child: Column(
+                        children: [
+                          _MenuRow(
+                            itemKey: 'profile-change-photo',
+                            icon: Icons.account_circle_outlined,
+                            title: 'Profile Photo',
+                            subtitle: avatarPath == null
+                                ? 'Add a photo'
+                                : 'Change or remove your photo',
+                            onTap: () {
+                              if (!_photoBusy) _changePhoto(avatarPath != null);
+                            },
+                          ),
+                          const _MenuDivider(),
+                          _MenuRow(
+                            itemKey: 'profile-edit-name',
+                            icon: Icons.badge_outlined,
+                            title: 'Edit Name',
+                            subtitle: name ?? 'Update your display name',
+                            onTap: () async {
+                              final saved = await Navigator.of(context).push(
+                                MaterialPageRoute<bool>(
+                                  builder: (_) => EditNameUiPage(
+                                    initialName: name ?? '',
+                                    onSave: _account.updateDisplayName,
+                                  ),
+                                ),
+                              );
+                              if (saved == true && mounted) {
+                                _toast('Name updated');
+                              }
+                            },
+                          ),
+                          const _MenuDivider(),
+                          _MenuRow(
+                            itemKey: 'profile-change-password',
+                            icon: Icons.lock_outline_rounded,
+                            title: 'Change Password',
+                            subtitle: 'Update your account password',
+                            onTap: () async {
+                              final saved = await Navigator.of(context).push(
+                                MaterialPageRoute<bool>(
+                                  builder: (_) => ChangePasswordUiPage(
+                                    onSave: _account.changePassword,
+                                  ),
+                                ),
+                              );
+                              if (saved == true && mounted) {
+                                _toast('Password changed');
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -561,22 +990,56 @@ class _HelpPage extends StatelessWidget {
                 step: '01',
                 icon: Icons.campaign_outlined,
                 title: 'Report an issue',
-                description: 'Choose a category, describe the issue, and select its location. Add a photo if it helps, then review your details.',
+                description: 'Tap Report an Issue, choose a category, describe the problem, and select a Campus Area. Add a Specific Location if needed.',
               ),
               const SizedBox(height: 11),
               const _HelpStepCard(
                 step: '02',
-                icon: Icons.description_outlined,
-                title: 'Track your reports',
-                description: 'Open My Reports to find a report and check whether its status is Pending, In Progress, or Resolved.',
+                icon: Icons.add_location_alt_outlined,
+                title: 'Add location and media',
+                description: 'Tap Use GPS or Choose on map. Use Camera or Gallery to add up to 3 photos and 1 video. Tap Review report, then Submit report.',
               ),
               const SizedBox(height: 11),
               const _HelpStepCard(
                 step: '03',
+                icon: Icons.description_outlined,
+                title: 'Track your reports',
+                description: 'Open My Reports to view your submissions. Search by Report ID or issue, then check the details and status: Pending, In Progress, or Resolved.',
+              ),
+              const SizedBox(height: 11),
+              const _HelpStepCard(
+                step: '04',
+                icon: Icons.groups_2_outlined,
+                title: 'Browse campus reports',
+                description: 'Tap Campus to open Campus reports. Browse issues, filter by category, and tap I also noticed if you have experienced the same problem.',
+              ),
+              const SizedBox(height: 11),
+              const _HelpStepCard(
+                step: '05',
+                icon: Icons.chat_bubble_outline_rounded,
+                title: 'Comment and react',
+                description: 'Tap Comments to share information. Use Post comment to add a comment, mark other comments as Helpful, and read Campus Safety Team replies.',
+              ),
+              const SizedBox(height: 11),
+              const _HelpStepCard(
+                step: '06',
                 icon: Icons.notifications_none_rounded,
                 title: 'Check notifications',
-                description:
-                    'Check Notifications for updates about your reports.',
+                description: 'Open Notifications to see updates about your reports. Filter by All or Unread and mark notifications as read.',
+              ),
+              const SizedBox(height: 11),
+              const _HelpStepCard(
+                step: '07',
+                icon: Icons.wifi_off_rounded,
+                title: 'Use offline mode',
+                description: 'On Android, view previously cached reports and notifications without internet. New reports are saved as drafts and sent when the connection returns.',
+              ),
+              const SizedBox(height: 11),
+              const _HelpStepCard(
+                step: '08',
+                icon: Icons.manage_accounts_outlined,
+                title: 'Manage your account',
+                description: 'In Profile, tap your account card (or open Settings, then Account) to change your profile photo, Edit Name or Change Password.',
               ),
             ],
           ),

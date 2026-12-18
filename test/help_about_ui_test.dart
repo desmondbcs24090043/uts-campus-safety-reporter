@@ -17,17 +17,31 @@ void main() {
 
     expect(find.byKey(const Key('help-v2-page')), findsOneWidget);
     expect(find.text('Report an issue'), findsOneWidget);
-    expect(find.text('Track your reports'), findsOneWidget);
 
+    final helpScroll = find.descendant(
+      of: find.byKey(const Key('help-v2-list')),
+      matching: find.byType(Scrollable),
+    );
     await tester.scrollUntilVisible(
       find.text('Urgent situations'),
       180,
-      scrollable: find.descendant(
-        of: find.byKey(const Key('help-v2-list')),
-        matching: find.byType(Scrollable),
-      ),
+      scrollable: helpScroll,
     );
     expect(find.textContaining('urgent danger'), findsOneWidget);
+
+    // The guide now has eight steps, so later ones need a scroll.
+    await tester.scrollUntilVisible(
+      find.text('Track your reports'),
+      180,
+      scrollable: helpScroll,
+    );
+    expect(find.text('Track your reports'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Manage your account'),
+      180,
+      scrollable: helpScroll,
+    );
+    expect(find.text('Manage your account'), findsOneWidget);
   });
 
   testWidgets('Settings opens About App with grounded project details', (

@@ -28,12 +28,14 @@ import 'features/reports/data/supabase_reports_adapter.dart';
 import 'features/reports/presentation/reports_bloc.dart';
 import 'features/reports/presentation/reports_event.dart';
 import 'preview/app_appearance.dart';
+import 'preview/notification_preference.dart';
 import 'preview/preview_theme.dart';
 import 'preview_integrated/preview_app_integrated.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppAppearance.restore();
+  await NotificationPreference.restore();
 
   // A valid local configuration must be supplied at run/build time.
   if (!SupabaseConfig.isConfigured ||
@@ -173,19 +175,37 @@ class _StudentSessionState extends State<_StudentSession> {
     final uid = _auth.currentUser?.id;
     // Role confirmed (login or restored session): allow offline start later.
     if (uid != null) OfflineCache.rememberStudent(uid);
-    _notifier.start(_notifications.watchMine());
+    _startAlerts();
     // If the app was opened without a connection, the live notifications
     // stream could not connect: start it again once the phone is back online.
     _onlineSub = _network.onlineChanges.listen(
       (online) {
-        if (online && mounted) _notifier.start(_notifications.watchMine());
+        if (online && mounted) _startAlerts();
       },
       onError: (_) {},
     );
+    // Settings > Notifications turns phone pop-up alerts on or off.
+    NotificationPreference.enabled.addListener(_onPreferenceChanged);
+  }
+
+  void _startAlerts() {
+    if (NotificationPreference.enabled.value) {
+      _notifier.start(_notifications.watchMine());
+    }
+  }
+
+  void _onPreferenceChanged() {
+    if (!mounted) return;
+    if (NotificationPreference.enabled.value) {
+      _startAlerts();
+    } else {
+      _notifier.stop();
+    }
   }
 
   @override
   void dispose() {
+    NotificationPreference.enabled.removeListener(_onPreferenceChanged);
     _onlineSub?.cancel();
     _notifier.stop();
     super.dispose();

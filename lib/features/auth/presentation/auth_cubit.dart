@@ -5,21 +5,14 @@ import 'auth_state.dart';
 class AuthCubit extends Cubit<AuthState> {
   final AuthRepository repository;
   
-  AuthCubit(this.repository) : super(const AuthLoading()) {
-    _checkSession(); 
-  }
+  AuthCubit(this.repository) : super(const AuthUnauthenticated());
 
-  Future<void> _checkSession() async {
+  /// Restores a saved login, if any. Called by the app that creates the cubit.
+  Future<void> checkSession() async {
     try {
       final role = await repository.getCurrentRole();
-      if (role != null) {
-        emit(AuthAuthenticated(role: role));
-      } else {
-        emit(const AuthUnauthenticated());
-      }
-    } catch (e) {
-      emit(const AuthUnauthenticated());
-    }
+      if (role != null) emit(AuthAuthenticated(role: role));
+    } catch (_) {}
   }
 
   Future<void> signUp(String email, String password) async {
