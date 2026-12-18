@@ -309,7 +309,7 @@ class _CampusFeedPreviewPageState extends State<CampusFeedPreviewPage> {
                 ),
                 const SizedBox(height: 7),
                 Text(
-                  'Stay informed about reported issues. Only approved reports should appear in the live feed.',
+                  'Stay informed about reported issues. New reports appear right away; the Campus Safety team reviews them and hides anything inappropriate.',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: .85),
                     height: 1.4,
