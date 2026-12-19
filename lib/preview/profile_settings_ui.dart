@@ -132,28 +132,6 @@ class _SettingsV2PageState extends State<SettingsV2Page> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
               children: [
-                Text('ACCOUNT', style: _sectionLabel(color: subtle)),
-                const SizedBox(height: 11),
-                Container(
-                  decoration: _cardDecoration(surface: surface, border: border),
-                  child: _SettingsRow(
-                    itemKey: 'settings-account',
-                    icon: Icons.manage_accounts_outlined,
-                    label: 'Account',
-                    subtitle: 'Profile photo, name and password',
-                    foreground: foreground,
-                    muted: subtle,
-                    accent: accent,
-                    onTap: LiveMode.of(context)
-                        ? () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const _AccountPage(),
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: 27),
                 Text('APPEARANCE', style: _sectionLabel(color: subtle)),
                 const SizedBox(height: 11),
                 Container(
@@ -1039,7 +1017,7 @@ class _HelpPage extends StatelessWidget {
                 step: '08',
                 icon: Icons.manage_accounts_outlined,
                 title: 'Manage your account',
-                description: 'In Profile, tap your account card (or open Settings, then Account) to change your profile photo, Edit Name or Change Password.',
+                description: 'In Profile, tap your account card to change your profile photo, Edit Name or Change Password.',
               ),
             ],
           ),
