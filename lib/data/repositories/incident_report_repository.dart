@@ -7,6 +7,7 @@ import '../../core/supabase_config.dart';
 import '../models/incident_report.dart';
 import '../models/report_attachment.dart';
 import '../models/report_status.dart';
+import '../models/report_status_step.dart';
 import 'repository_exception.dart';
 
 /// The agreed Supabase-backed repository for incident reports.
@@ -161,12 +162,18 @@ class IncidentReportRepository {
 
   /// Changes the status of a report. Only admins succeed; for anyone else
   /// the database changes 0 rows and this throws a [RepositoryException].
+  /// [note] is shown to the reporter (the database requires one for
+  /// Resolved). Moving back deletes the later progress steps (migration 0007).
   Future<IncidentReport> updateStatus(
-      String reportId, ReportStatus newStatus) async {
+      String reportId, ReportStatus newStatus, {String? note}) async {
+    final trimmed = note?.trim();
     try {
       final row = await _client
           .from(_table)
-          .update({'status': newStatus.dbValue})
+          .update({
+            'status': newStatus.dbValue,
+            'status_note': trimmed == null || trimmed.isEmpty ? null : trimmed,
+          })
           .eq('id', reportId)
           .select(IncidentReport.selectColumns)
           .maybeSingle();
@@ -175,6 +182,20 @@ class IncidentReportRepository {
             'You are not allowed to change this report status.');
       }
       return IncidentReport.fromJson(row);
+    } catch (e) {
+      throw RepositoryException.from(e);
+    }
+  }
+
+  /// The report's progress steps, oldest first (reporter or admin only).
+  Future<List<ReportStatusStep>> fetchStatusHistory(String reportId) async {
+    try {
+      final rows = await _client
+          .from('report_status_history')
+          .select(ReportStatusStep.selectColumns)
+          .eq('report_id', reportId)
+          .order('changed_at');
+      return rows.map(ReportStatusStep.fromJson).toList();
     } catch (e) {
       throw RepositoryException.from(e);
     }

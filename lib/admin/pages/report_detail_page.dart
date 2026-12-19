@@ -37,12 +37,22 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
   bool _saving = false;
   ReportStatus? _selected;
 
+  /// Note for the student, saved with the status change (migration 0007).
+  final _note = TextEditingController();
+  String? _noteError;
+
   IncidentReportRepository get _repo => widget.repository;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -111,12 +121,20 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
         status == report.status) {
       return;
     }
+    if (status == ReportStatus.resolved && _note.text.trim().isEmpty) {
+      setState(
+        () => _noteError = 'Write what was done before marking it Resolved.',
+      );
+      return;
+    }
+    final movingBack = status.index < report.status.index;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Change report status?'),
         content: Text(
-          'Change this report from "${report.status.label}" to "${status.label}"?',
+          'Change this report from "${report.status.label}" to "${status.label}"?'
+          '${movingBack ? '\n\nThe later steps will be removed from the student\'s progress.' : ''}',
         ),
         actions: [
           TextButton(
@@ -135,8 +153,13 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final updated = await _repo.updateStatus(report.id, status);
+      final updated = await _repo.updateStatus(
+        report.id,
+        status,
+        note: _note.text,
+      );
       if (!mounted) return;
+      _note.clear();
       setState(() {
         _report = updated;
         _selected = updated.status;
@@ -194,8 +217,16 @@ class _ReportDetailPageState extends State<ReportDetailPage> {
           report: report,
           selected: _selected!,
           saving: _saving,
-          onSelected: (value) => setState(() => _selected = value),
+          onSelected: (value) => setState(() {
+            _selected = value;
+            _noteError = null;
+          }),
           onSave: _selected == report.status ? null : _saveStatus,
+          note: _note,
+          noteError: _noteError,
+          onNoteChanged: () {
+            if (_noteError != null) setState(() => _noteError = null);
+          },
         );
         final media = _MediaPreview(
           items: _media,
@@ -283,12 +314,18 @@ class _ReportInfoCard extends StatelessWidget {
     required this.saving,
     required this.onSelected,
     required this.onSave,
+    required this.note,
+    required this.noteError,
+    required this.onNoteChanged,
   });
   final IncidentReport report;
   final ReportStatus selected;
   final bool saving;
   final ValueChanged<ReportStatus> onSelected;
   final VoidCallback? onSave;
+  final TextEditingController note;
+  final String? noteError;
+  final VoidCallback onNoteChanged;
 
   void _copy(BuildContext context, String label, String value) {
     Clipboard.setData(ClipboardData(text: value));
@@ -420,6 +457,32 @@ class _ReportInfoCard extends StatelessWidget {
                 onSelectionChanged: saving
                     ? null
                     : (values) => onSelected(values.first),
+              ),
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              key: const Key('admin-status-note'),
+              controller: note,
+              enabled: !saving,
+              maxLines: 3,
+              minLines: 2,
+              maxLength: 300,
+              onChanged: (_) => onNoteChanged(),
+              decoration: InputDecoration(
+                labelText: selected == ReportStatus.resolved
+                    ? 'Note for the student (required)'
+                    : 'Note for the student (optional)',
+                hintText: selected == ReportStatus.resolved
+                    ? 'e.g. Street light was repaired on 20 Dec.'
+                    : 'e.g. Maintenance team informed.',
+                errorText: noteError,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            Text(
+              'The student sees this from "Campus Safety team". Your name is not shown.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 17),

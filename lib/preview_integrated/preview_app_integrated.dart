@@ -6,6 +6,8 @@ import 'package:video_player/video_player.dart';
 import '../features/live/live_backend.dart';
 import '../features/live/live_notifications_page.dart';
 import '../features/live/live_report_attachments.dart';
+import '../features/live/live_status_progress.dart';
+import '../data/models/report_status_step.dart';
 import '../features/offline/offline_banner.dart';
 import '../features/reports/domain/report_record.dart';
 import '../features/reports/data/supabase_reports_adapter.dart';
@@ -1175,6 +1177,15 @@ class _LiveStudentReportDetailsPageState
             repository: widget.repository,
             photosBuilder: (photos) => DemoAttachedPhotos(photos: photos),
           ),
+          // Time and Campus Safety team note for each step (migration 0007).
+          progress: LiveStatusProgress(
+            reportId: report.id,
+            repository: widget.repository,
+            builder: (steps) => _StatusTimeline(
+              status: SupabaseReportsAdapter.toRecord(report).status,
+              steps: steps,
+            ),
+          ),
         );
       }
       final (title, description) = switch (state.status) {
@@ -1223,9 +1234,16 @@ class _LiveStudentReportDetailsPageState
 }
 
 class _ReportDetailsScreen extends StatelessWidget {
-  const _ReportDetailsScreen({required this.report, this.attachedPhotos});
+  const _ReportDetailsScreen({
+    required this.report,
+    this.attachedPhotos,
+    this.progress,
+  });
   final ReportRecord report;
   final Widget? attachedPhotos;
+
+  /// Live progress with times and notes; the demo shows the plain timeline.
+  final Widget? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -1334,7 +1352,7 @@ class _ReportDetailsScreen extends StatelessWidget {
               const SizedBox(height: 20),
               _DetailSection(
                 heading: 'Report progress',
-                child: _StatusTimeline(status: report.status),
+                child: progress ?? _StatusTimeline(status: report.status),
               ),
             ],
           ),
@@ -1678,8 +1696,12 @@ class _DetailSection extends StatelessWidget {
 }
 
 class _StatusTimeline extends StatelessWidget {
-  const _StatusTimeline({required this.status});
+  const _StatusTimeline({required this.status, this.steps = const {}});
   final ReportStatus status;
+
+  /// When each step was reached and the Campus Safety team's note.
+  /// Keyed by step name: pending / inProgress / resolved.
+  final Map<String, ReportStatusStep> steps;
 
   @override
   Widget build(BuildContext context) {
@@ -1695,22 +1717,25 @@ class _StatusTimeline extends StatelessWidget {
           Row(
             children: [
               Container(
+                key: Key('report-step-icon-${statuses[i].name}'),
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
                   color: i <= activeStep
-                      ? AdaptivePalette.heroNavy
+                      ? _stepColours(statuses[i]).$2
                       : AdaptivePalette.paleBlue,
                   shape: BoxShape.circle,
                 ),
+                // Reached steps: their status colour and icon (sent,
+                // in progress, resolved); later steps: an empty circle.
                 child: Icon(
-                  i < activeStep
-                      ? Icons.check_rounded
-                      : (i == activeStep
-                            ? Icons.circle
-                            : Icons.circle_outlined),
-                  color: i <= activeStep ? Colors.white : AdaptivePalette.muted,
-                  size: i == activeStep ? 10 : 14,
+                  i <= activeStep
+                      ? _stepIcon(statuses[i])
+                      : Icons.circle_outlined,
+                  color: i <= activeStep
+                      ? _stepColours(statuses[i]).$1
+                      : AdaptivePalette.muted,
+                  size: 14,
                 ),
               ),
               const SizedBox(width: 13),
@@ -1738,6 +1763,11 @@ class _StatusTimeline extends StatelessWidget {
                 ),
             ],
           ),
+          if (i <= activeStep && steps[statuses[i].name] != null)
+            _StepDetails(
+              step: steps[statuses[i].name]!,
+              submitted: statuses[i] == ReportStatus.pending,
+            ),
           if (i < statuses.length - 1)
             Padding(
               padding: const EdgeInsets.only(left: 11, top: 3, bottom: 3),
@@ -1746,9 +1776,7 @@ class _StatusTimeline extends StatelessWidget {
                 child: Container(
                   width: 2,
                   height: 22,
-                  color: i < activeStep
-                      ? AdaptivePalette.navy
-                      : AdaptivePalette.border,
+                  color: AdaptivePalette.border,
                 ),
               ),
             ),
@@ -1783,3 +1811,65 @@ class _DemoPill extends StatelessWidget {
     );
   }
 }
+
+/// Time and note under a reached step of the live progress timeline.
+class _StepDetails extends StatelessWidget {
+  const _StepDetails({required this.step, required this.submitted});
+  final ReportStatusStep step;
+  final bool submitted;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.only(left: 37, top: 3),
+    child: Column(
+      key: Key('report-step-${step.status.dbValue}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          submitted
+              ? 'Submitted ${formatStepTime(step.changedAt)}'
+              : '${formatStepTime(step.changedAt)} · Campus Safety team',
+          style: TextStyle(fontSize: 11.5, color: AdaptivePalette.muted),
+        ),
+        if (step.note != null)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 7),
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: AdaptivePalette.paleBlue,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              step.note!,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: AdaptivePalette.ink,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+IconData _stepIcon(ReportStatus status) => switch (status) {
+  ReportStatus.pending => Icons.send_rounded,
+  ReportStatus.inProgress => Icons.build_circle_outlined,
+  ReportStatus.resolved => Icons.check_circle_outline,
+};
+
+/// (icon colour, circle colour) for a reached step.
+(Color, Color) _stepColours(ReportStatus status) => switch (status) {
+  ReportStatus.pending => (AdaptivePalette.pending, AdaptivePalette.pendingBg),
+  ReportStatus.inProgress => (
+    AdaptivePalette.progress,
+    AdaptivePalette.progressBg,
+  ),
+  ReportStatus.resolved => (
+    AdaptivePalette.resolved,
+    AdaptivePalette.resolvedBg,
+  ),
+};
