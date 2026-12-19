@@ -8,6 +8,7 @@ import '../../data/repositories/incident_report_repository.dart';
 import '../../data/repositories/repository_exception.dart';
 import '../widgets/status_chip.dart';
 import 'report_detail_page.dart';
+import 'admin_account_page.dart';
 import 'admin_settings_page.dart';
 import '../widgets/admin_dashboard_extras.dart';
 import 'feed_management_preview_page.dart';
@@ -149,6 +150,12 @@ class _ReportListPageState extends State<ReportListPage> {
     ).push(MaterialPageRoute<void>(builder: (_) => const AdminSettingsPage()));
   }
 
+  void _openAccount() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const AdminAccountPage()));
+  }
+
   void _openFeed() {
     setState(() {
       _showFeed = true;
@@ -170,7 +177,6 @@ class _ReportListPageState extends State<ReportListPage> {
     final scheme = theme.colorScheme;
     final email = Supabase.instance.client.auth.currentUser?.email ?? '';
     final compactActions = MediaQuery.sizeOf(context).width < 680;
-    final hasDesktopSidebar = MediaQuery.sizeOf(context).width >= 1120;
     final total = _counts.values.fold<int>(0, (sum, count) => sum + count);
 
     return Scaffold(
@@ -212,10 +218,13 @@ class _ReportListPageState extends State<ReportListPage> {
           PopupMenuButton<_AccountAction>(
             tooltip: email.isEmpty ? 'Account' : email,
             onSelected: (action) {
-              if (action == _AccountAction.signOut) {
-                Supabase.instance.client.auth.signOut();
-              } else {
-                _openSettings();
+              switch (action) {
+                case _AccountAction.signOut:
+                  Supabase.instance.client.auth.signOut();
+                case _AccountAction.profile:
+                  _openAccount();
+                case _AccountAction.settings:
+                  _openSettings();
               }
             },
             itemBuilder: (context) => [
@@ -227,15 +236,14 @@ class _ReportListPageState extends State<ReportListPage> {
                   title: Text('My account'),
                 ),
               ),
-              if (!hasDesktopSidebar)
-                const PopupMenuItem(
-                  value: _AccountAction.settings,
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.settings_outlined),
-                    title: Text('Settings'),
-                  ),
+              const PopupMenuItem(
+                value: _AccountAction.settings,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.settings_outlined),
+                  title: Text('Settings'),
                 ),
+              ),
               const PopupMenuDivider(),
               const PopupMenuItem(
                 value: _AccountAction.signOut,
@@ -285,7 +293,6 @@ class _ReportListPageState extends State<ReportListPage> {
                     onReports: _jumpToReports,
                     onFeed: _openFeed,
                     onModeration: _openModeration,
-                    onSettings: _openSettings,
                     activeReports: _navReports && !_showFeed && !_showModeration,
                     activeFeed: _showFeed,
                     activeModeration: _showModeration,
@@ -584,7 +591,6 @@ class _StaffSidebar extends StatelessWidget {
     required this.onReports,
     required this.onFeed,
     required this.onModeration,
-    required this.onSettings,
     required this.activeReports,
     required this.activeFeed,
     required this.activeModeration,
@@ -593,7 +599,6 @@ class _StaffSidebar extends StatelessWidget {
   final VoidCallback onReports;
   final VoidCallback onFeed;
   final VoidCallback onModeration;
-  final VoidCallback onSettings;
   final bool activeReports;
   final bool activeFeed;
   final bool activeModeration;
@@ -645,13 +650,6 @@ class _StaffSidebar extends StatelessWidget {
               onTap: onModeration,
             ),
             const Spacer(),
-            _SideNavItem(
-              label: 'Settings',
-              icon: Icons.settings_outlined,
-              selected: false,
-              onTap: onSettings,
-            ),
-            const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text(

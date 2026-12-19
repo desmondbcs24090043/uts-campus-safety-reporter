@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../admin_appearance.dart';
 
-/// Functional staff settings: authenticated account details and appearance.
+/// Staff workspace settings: appearance and About. The signed-in account is
+/// shown in [AdminAccountPage] ("My account").
 /// Appearance is session-only; no preferences table or extra API is required.
 class AdminSettingsPage extends StatelessWidget {
   const AdminSettingsPage({super.key});
@@ -12,8 +12,6 @@ class AdminSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final account = Supabase.instance.client.auth.currentUser;
-    final email = account?.email ?? 'Not available';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -31,57 +29,12 @@ class AdminSettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Manage how the staff workspace looks and review your signed-in account.',
+                  'Choose how the staff workspace looks.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 24),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.person_outline_rounded,
-                              color: scheme.primary,
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              'My account',
-                              style: theme.textTheme.titleLarge,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          'Signed-in email',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        SelectableText(
-                          email,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Access',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        const Text('Campus safety staff'),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
