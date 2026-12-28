@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../data/auth_repository.dart';
+import 'auth_error_text.dart';
 import 'auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
@@ -21,7 +22,7 @@ class AuthCubit extends Cubit<AuthState> {
       await repository.signUp(email: email, password: password);
       emit(const AuthUnauthenticated(message: 'Registration successful. Please login.'));
     } catch (e) {
-      emit(AuthError(e.toString().replaceAll('Exception: ', '')));
+      emit(AuthError(authErrorText(e)));
     }
   }
 
@@ -31,7 +32,7 @@ class AuthCubit extends Cubit<AuthState> {
       final role = await repository.signIn(email: email, password: password);
       emit(AuthAuthenticated(role: role)); 
     } catch (e) {
-      emit(AuthError(e.toString().replaceAll('Exception: ', '')));
+      emit(AuthError(authErrorText(e)));
     }
   }
 

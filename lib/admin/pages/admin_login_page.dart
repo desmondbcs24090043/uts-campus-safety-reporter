@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../features/auth/presentation/auth_error_text.dart';
+
 /// Staff sign-in. Role authorisation remains in AdminAuthGate.
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
@@ -37,7 +39,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
       );
       // AdminAuthGate handles admin authorisation after sign-in.
     } on AuthException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) setState(() => _error = authErrorText(error));
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'Could not connect. Please try again.');
