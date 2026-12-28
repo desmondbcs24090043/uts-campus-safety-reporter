@@ -41,7 +41,9 @@ class _LoginPageState extends State<LoginPage> {
       demoMode: widget.demoMode,
       child: BlocConsumer<AuthCubit, AuthState>(
         listener: (context, state) {
-          if (state is AuthError) {
+          // The Register page, when open on top, shows its own errors.
+          if (state is AuthError &&
+              (ModalRoute.of(context)?.isCurrent ?? true)) {
             ScaffoldMessenger.of(context)
                 .showSnackBar(SnackBar(content: Text(state.message)));
           }
